@@ -1,0 +1,25 @@
+services:
+  garmin-activities:
+    build: .
+    image: garmin-activities:local
+    container_name: garmin-activities
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      # only this PC: tracks show where you live
+      - "127.0.0.1:${PORT:-8097}:8000"
+    environment:
+      DATA_DIR: /media/${GARMIN_SUBDIR:-GoogleBackup/Drive/Salvataggi/Garmin}
+      CACHE_DIR: /cache
+      APP_TZ: Europe/Rome
+    volumes:
+      # The parent of the removable disks: it exists even when the disk is not attached, and with
+      # rslave a disk attached later shows up without restarting. Without the disk the app shows
+      # what is already in the cache.
+      - type: bind
+        source: ${MEDIA_DIR:-./media}
+        target: /media
+        read_only: true
+        bind:
+          propagation: rslave
+      - ./data/cache:/cache

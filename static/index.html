@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attività</title>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <nav class="tabs" aria-label="Vista">
+    <a href="#" id="tab-grid" class="tab">Attività</a>
+    <a href="#stats" id="tab-stats" class="tab">Statistiche</a>
+  </nav>
+  <div id="totals" class="totals"></div>
+  <nav id="filters" class="filters" aria-label="Filtra per sport"></nav>
+  <div id="status" class="status"></div>
+</header>
+
+<main id="stats" class="statspage" hidden>
+  <div class="years" id="years" role="group" aria-label="Anno"></div>
+  <section class="tiles" id="tiles"></section>
+  <section class="kinds" id="kinds"></section>
+  <section class="block">
+    <h3 id="bars-title"></h3>
+    <div id="bars-legend" class="legend"></div>
+    <div id="bars" class="bars"></div>
+    <details class="table-view">
+      <summary>Vedi come tabella</summary>
+      <div id="bars-table"></div>
+    </details>
+  </section>
+  <section class="block">
+    <h3>Giorno per giorno</h3>
+    <div id="heat" class="heat"></div>
+    <div class="legend heat-legend" id="heat-legend"></div>
+  </section>
+  <section class="block">
+    <h3>Record</h3>
+    <ol id="records" class="records"></ol>
+  </section>
+</main>
+<div id="tip" class="tip" hidden></div>
+
+<div class="layout" id="gridview">
+  <main id="grid" class="grid" aria-live="polite"></main>
+  <aside id="scrubber" class="scrubber" aria-label="Anni e mesi"></aside>
+</div>
+
+<section id="viewer" class="viewer" hidden aria-modal="true" role="dialog">
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div id="no-track" class="no-track" hidden>Nessun tracciato GPS per questa attività</div>
+  </div>
+  <div class="panel">
+    <div class="nav">
+      <button id="close" title="Chiudi (Esc)">✕</button>
+      <span class="spacer"></span>
+      <button id="prev" title="Precedente (←)">←</button>
+      <span id="pos" class="pos"></span>
+      <button id="next" title="Successiva (→)">→</button>
+    </div>
+    <h2 id="v-title"></h2>
+    <p id="v-sub" class="sub"></p>
+    <dl id="v-stats" class="stats"></dl>
+    <figure class="chart">
+      <svg id="v-chart" viewBox="0 0 320 120" preserveAspectRatio="none"></svg>
+      <figcaption id="v-legend"></figcaption>
+    </figure>
+    <div class="cal">
+      <div class="cal-head">
+        <button id="cal-prev" title="Mese precedente con attività">‹</button>
+        <span id="cal-title"></span>
+        <button id="cal-next" title="Mese successivo con attività">›</button>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+    </div>
+  </div>
+</section>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/stats.js"></script>
+</body>
+</html>
