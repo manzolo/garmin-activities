@@ -51,7 +51,7 @@ function renderYears() {
     const b = document.createElement("button");
     b.textContent = label;
     b.setAttribute("aria-pressed", String(stats.year === k));
-    b.onclick = () => { stats.year = k; renderStats(); };
+    b.onclick = () => { stats.year = k; renderStats(); $("years").querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); };
     return b;
   }));
 }
@@ -144,8 +144,10 @@ function renderBars(list) {
     if (total > 0) svg += `<text x="${x + bw / 2}" y="${y - 5}" class="val" text-anchor="middle">${nf(total, 0)}</text>`;
     svg += `<text x="${x + bw / 2}" y="${H - 6}" class="axis" text-anchor="middle">${b.label}</text>`;
   });
-  $("bars").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc($("bars-title").textContent)}">${svg}</svg>`;
+  $("bars").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc($("bars-title").textContent)}">${svg}</svg>`;
   $("bars").querySelectorAll(".hit").forEach((r) => {
+    // One keyboard target per bucket; each coloured segment keeps its pointer tooltip.
+    if (r.getAttribute("fill") === "transparent") makeChartButton(r);
     r.onclick = () => {
       const k = r.dataset.bucket;
       if (stats.year === "all") { stats.year = k; renderStats(); }
@@ -207,7 +209,7 @@ function renderHeat(list) {
     return `<div class="heat-year"><h4>${y}</h4><svg viewBox="0 0 ${w} ${16 + 7 * (cell + gap)}">${monthLabels}${days}${rects}</svg></div>`;
   });
   $("heat").innerHTML = out.join("") || `<p class="empty">Nessuna attività con questi filtri.</p>`;
-  $("heat").querySelectorAll(".day").forEach((r) => { r.onclick = () => open(r.dataset.id); });
+  $("heat").querySelectorAll(".day").forEach((r) => { makeChartButton(r); r.onclick = () => open(r.dataset.id); });
   const labels = ["meno di 3 km", "3–6", "6–10", "10–15", "15 km e oltre"];
   $("heat-legend").innerHTML = HEAT.map((c, i) => `<span><i style="background:${c}"></i>${labels[i]}</span>`).join("");
 }
@@ -243,13 +245,36 @@ function renderRecords(list) {
 
 /* ---- tooltip for every element with data-tip ---- */
 
-document.addEventListener("mousemove", (e) => {
-  const t = e.target.closest && e.target.closest("[data-tip]");
+function makeChartButton(el) {
+  el.setAttribute("tabindex", "0");
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", el.dataset.tip);
+  el.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); $("tip").hidden = true; }
+  };
+}
+
+function showTip(target, x, y) {
   const tip = $("tip");
-  if (!t) { tip.hidden = true; return; }
-  tip.textContent = t.dataset.tip;
+  if (!target) { tip.hidden = true; return; }
+  tip.textContent = target.dataset.tip;
   tip.hidden = false;
-  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
-  tip.style.left = `${x}px`;
-  tip.style.top = `${e.clientY + 16}px`;
+  tip.style.left = `${Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.top = `${Math.max(8, Math.min(y, innerHeight - tip.offsetHeight - 8))}px`;
+}
+
+document.addEventListener("mousemove", (e) => {
+  showTip(e.target.closest?.("[data-tip]"), e.clientX + 14, e.clientY + 16);
 });
+document.addEventListener("focusin", (e) => {
+  const target = e.target.closest?.("[data-tip]");
+  const rect = target?.getBoundingClientRect();
+  showTip(target, rect?.left, rect?.bottom + 8);
+});
+document.addEventListener("focusout", () => { $("tip").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("tip").hidden = true; });
+window.addEventListener("scroll", () => {
+  const target = document.activeElement.closest?.("[data-tip]");
+  const rect = target?.getBoundingClientRect();
+  showTip(rect && rect.bottom >= 0 && rect.top < innerHeight ? target : null, rect?.left, rect?.bottom + 8);
+}, true);

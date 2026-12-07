@@ -3,22 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Attività</title>
+<title>Manzolo Fit — Il diario delle tue attività</title>
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
+  <a class="brand" href="#" aria-label="Manzolo Fit, tutte le attività"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23 13 9l5 8 4-6 5 12"/></svg>Manzolo Fit<span>Il tuo diario in movimento</span></a>
   <nav class="tabs" aria-label="Vista">
     <a href="#" id="tab-grid" class="tab">Attività</a>
     <a href="#stats" id="tab-stats" class="tab">Statistiche</a>
   </nav>
-  <div id="totals" class="totals"></div>
   <nav id="filters" class="filters" aria-label="Filtra per sport"></nav>
-  <div id="status" class="status"></div>
+  <div id="status" class="status" role="status"></div>
 </header>
 
+<section id="grid-intro" class="intro">
+  <div class="intro-copy"><p class="eyebrow">IL TUO DIARIO, UN PERCORSO ALLA VOLTA</p><h1>Ogni uscita conta.</h1><p>Ritrova i tuoi percorsi. Rivivi il movimento.</p><p id="archive-range" class="archive-range"></p></div>
+  <div id="totals" class="totals" aria-label="Riepilogo attività"></div>
+</section>
 <main id="stats" class="statspage" hidden>
+  <div class="page-heading"><div><p class="eyebrow">IL MOVIMENTO, IN NUMERI</p><h1>I tuoi progressi.</h1><p>La costanza prende forma, un giorno alla volta.</p></div></div>
   <div class="years" id="years" role="group" aria-label="Anno"></div>
   <section class="tiles" id="tiles"></section>
   <section class="kinds" id="kinds"></section>
@@ -32,12 +37,12 @@
     </details>
   </section>
   <section class="block">
-    <h3>Giorno per giorno</h3>
+    <h3>Giorno per giorno</h3><p class="block-note">Ogni quadrato è un giorno. Seleziona un giorno attivo per rivivere il percorso.</p>
     <div id="heat" class="heat"></div>
     <div class="legend heat-legend" id="heat-legend"></div>
   </section>
   <section class="block">
-    <h3>Record</h3>
+    <h3>I tuoi record</h3><p class="block-note">Le uscite che hanno lasciato il segno.</p>
     <ol id="records" class="records"></ol>
   </section>
 </main>
@@ -48,33 +53,37 @@
   <aside id="scrubber" class="scrubber" aria-label="Anni e mesi"></aside>
 </div>
 
-<section id="viewer" class="viewer" hidden aria-modal="true" role="dialog">
+<section id="viewer" class="viewer" hidden aria-modal="true" role="dialog" aria-labelledby="v-title">
   <div class="map-wrap">
     <div id="map"></div>
     <div id="no-track" class="no-track" hidden>Nessun tracciato GPS per questa attività</div>
   </div>
   <div class="panel">
     <div class="nav">
-      <button id="close" title="Chiudi (Esc)">✕</button>
+      <button id="close" aria-label="Chiudi attività" title="Chiudi (Esc)">✕</button>
       <span class="spacer"></span>
-      <button id="prev" title="Precedente (←)">←</button>
+      <button id="prev" aria-label="Attività precedente" title="Precedente (←)">←</button>
       <span id="pos" class="pos"></span>
-      <button id="next" title="Successiva (→)">→</button>
+      <button id="next" aria-label="Attività successiva" title="Successiva (→)">→</button>
     </div>
+    <p id="v-sport" class="sport-badge viewer-sport"></p>
     <h2 id="v-title"></h2>
     <p id="v-sub" class="sub"></p>
     <dl id="v-stats" class="stats"></dl>
+    <h3 class="panel-label">Il profilo dell’attività</h3>
     <figure class="chart">
-      <svg id="v-chart" viewBox="0 0 320 120" preserveAspectRatio="none"></svg>
+      <svg id="v-chart" role="img" aria-labelledby="v-legend" viewBox="0 0 320 120" preserveAspectRatio="none"></svg>
       <figcaption id="v-legend"></figcaption>
     </figure>
     <div class="cal">
+      <h3 class="panel-label">Il tuo calendario</h3>
       <div class="cal-head">
-        <button id="cal-prev" title="Mese precedente con attività">‹</button>
+        <button id="cal-prev" aria-label="Mese precedente con attività" title="Mese precedente con attività">‹</button>
         <span id="cal-title"></span>
-        <button id="cal-next" title="Mese successivo con attività">›</button>
+        <button id="cal-next" aria-label="Mese successivo con attività" title="Mese successivo con attività">›</button>
       </div>
       <div id="cal-grid" class="cal-grid"></div>
+      <p class="cal-note">Seleziona un giorno per esplorare le attività.</p>
     </div>
   </div>
 </section>

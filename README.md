@@ -1,4 +1,4 @@
-# garmin-activities
+# Manzolo Fit (garmin-activities)
 
 Browse the activities recorded by a Garmin watch (`.fit` files) like a photo roll, in a small local web
 page. The interface is in Italian.

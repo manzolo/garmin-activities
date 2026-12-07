@@ -70,8 +70,9 @@ function renderFilters() {
   $("filters").replaceChildren(...opts.map(([k, label]) => {
     const b = document.createElement("button");
     b.textContent = label;
+    b.dataset.sport = k;
     b.setAttribute("aria-pressed", String(state.filter === k));
-    b.onclick = () => { state.filter = k; applyFilter(); };
+    b.onclick = () => { state.filter = k; applyFilter(); $("filters").querySelector('[aria-pressed="true"]').focus({ preventScroll: true }); };
     return b;
   }));
 }
@@ -79,9 +80,9 @@ function renderFilters() {
 function renderTotals() {
   const km = state.list.reduce((s, a) => s + a.distance_km, 0);
   const first = state.list[0], last = state.list[state.list.length - 1];
-  $("totals").textContent = state.list.length
-    ? `${state.list.length} attività · ${nf(km, 0)} km · ${fmtDay(first, true)} → ${fmtDay(last, true)}`
-    : "Nessuna attività";
+  const days = new Set(state.list.map(localDate)).size;
+  $("totals").innerHTML = `<div><b>${nf(km, 0)}<small> km</small></b><span>di strada percorsa</span></div><div><b>${state.list.length}</b><span>attività nel diario</span></div><div><b>${days}</b><span>giorni in movimento</span></div>`;
+  $("archive-range").textContent = first ? `${fmtDay(first, true)} — ${fmtDay(last, true)}` : "Nessuna attività";
 }
 
 function thumbSvg(points, color, cls = "") {
@@ -89,7 +90,15 @@ function thumbSvg(points, color, cls = "") {
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 125 100");
   if (cls) svg.setAttribute("class", cls);
-  if (!points || points.length < 2) return svg;
+  svg.setAttribute("aria-hidden", "true");
+  if (!points || points.length < 2) {
+    const label = document.createElementNS(ns, "text");
+    label.setAttribute("x", "62.5"); label.setAttribute("y", "55");
+    label.setAttribute("text-anchor", "middle"); label.setAttribute("class", "thumb-empty");
+    label.textContent = "Senza tracciato GPS";
+    svg.append(label);
+    return svg;
+  }
   const k = Math.cos((points[0][0] * Math.PI) / 180);
   const xy = points.map(([lat, lon]) => [lon * k, -lat]);
   const xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]);
@@ -104,7 +113,15 @@ function thumbSvg(points, color, cls = "") {
   line.setAttribute("stroke-width", "2.2");
   line.setAttribute("stroke-linejoin", "round");
   line.setAttribute("stroke-linecap", "round");
-  svg.append(line);
+  const halo = line.cloneNode();
+  halo.setAttribute("stroke", "#fff"); halo.setAttribute("stroke-width", "5");
+  svg.append(halo, line);
+  const start = document.createElementNS(ns, "circle");
+  start.setAttribute("cx", (ox + (xy[0][0] - minX) * s).toFixed(1));
+  start.setAttribute("cy", (oy + (xy[0][1] - minY) * s).toFixed(1));
+  start.setAttribute("r", "2.6"); start.setAttribute("fill", color);
+  start.setAttribute("stroke", "#fff"); start.setAttribute("stroke-width", "1.2");
+  svg.append(start);
   return svg;
 }
 
@@ -136,17 +153,30 @@ function renderGrid() {
       b.className = "card";
       b.dataset.id = a.id;
       b.title = `${sp.label} — ${fmtDay(a, true)} ${localTime(a)}`;
-      b.append(thumbSvg(a.thumb, sp.color));
+      const preview = document.createElement("div");
+      preview.className = "preview";
+      preview.append(thumbSvg(a.thumb, sp.color));
+      const badge = document.createElement("span");
+      badge.className = "sport-badge";
+      badge.style.setProperty("--sport", sp.color);
+      badge.textContent = sp.label;
+      preview.append(badge);
+      b.append(preview);
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.innerHTML = `<div class="day">${sp.icon} ${fmtDay(a)} · ${localTime(a)}</div>
-        <div class="km">${nf(a.distance_km, 2)} km <span>${fmtDuration(a.duration_s)}</span></div>`;
+      meta.innerHTML = `<div class="day">${fmtDay(a)} · ${localTime(a)}</div>
+        <div class="km">${nf(a.distance_km, 2)} <small>km</small><span>${fmtDuration(a.duration_s)}</span></div>`;
       b.append(meta);
       b.onclick = () => open(a.id);
       cards.append(b);
     }
     sec.append(cards);
     frag.append(sec);
+  }
+  if (!byMonth.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty"; empty.textContent = "Nessuna attività da mostrare.";
+    frag.append(empty);
   }
   $("grid").replaceChildren(frag);
 }
@@ -161,7 +191,7 @@ function renderScrubber() {
       ya.className = "year";
       ya.textContent = y;
       ya.href = `#m-${k}`;
-      ya.onclick = (e) => { e.preventDefault(); $(`m-${k}`).scrollIntoView({ behavior: "smooth" }); };
+      ya.onclick = (e) => { e.preventDefault(); $(`m-${k}`).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); };
       frag.append(ya);
       lastYear = y;
     }
@@ -169,7 +199,7 @@ function renderScrubber() {
     a.className = "mon";
     a.textContent = MON_SHORT[Number(m) - 1];
     a.href = `#m-${k}`;
-    a.onclick = (e) => { e.preventDefault(); $(`m-${k}`).scrollIntoView({ behavior: "smooth" }); };
+    a.onclick = (e) => { e.preventDefault(); $(`m-${k}`).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); };
     frag.append(a);
   }
   $("scrubber").replaceChildren(frag);
@@ -187,6 +217,8 @@ function ensureMap() {
   state.layer = L.layerGroup().addTo(state.map);
 }
 
+let viewerReturnFocus = null;
+
 async function open(id, push = true) {
   const res = await fetch(`/api/activities/${encodeURIComponent(id)}`);
   if (!res.ok) { close(); return; }
@@ -194,20 +226,28 @@ async function open(id, push = true) {
   state.current = a;
   state.calMonth = monthKey(a);
   if (push && location.hash !== `#a=${id}`) history.pushState(null, "", `#a=${id}`);
+  const opening = $("viewer").hidden;
+  if (opening) viewerReturnFocus = document.activeElement;
   $("viewer").hidden = false;
+  document.querySelectorAll(".top, #grid-intro, #gridview, #stats").forEach((el) => { el.inert = true; });
   document.body.style.overflow = "hidden";
   ensureMap();
   state.map.invalidateSize();
   drawTrack(a);
   renderPanel(a);
   renderCalendar();
+  if (opening) $("close").focus({ preventScroll: true });
 }
 
 function close(push = true) {
   $("viewer").hidden = true;
   document.body.style.overflow = "";
+  document.querySelectorAll(".top, #grid-intro, #gridview, #stats").forEach((el) => { el.inert = false; });
   if (push) history.pushState(null, "", state.view === "stats" ? "#stats" : location.pathname);
-  if (state.view === "stats") return;
+  if (state.view === "stats") {
+    if (viewerReturnFocus?.isConnected) viewerReturnFocus.focus({ preventScroll: true });
+    return;
+  }
   const card = state.current && document.querySelector(`.card[data-id="${state.current.id}"]`);
   if (card) card.scrollIntoView({ block: "center" }), card.focus({ preventScroll: true });
 }
@@ -231,7 +271,9 @@ function indexInList(id) { return state.list.findIndex((x) => x.id === id); }
 function renderPanel(a) {
   const sp = sport(a);
   const i = indexInList(a.id);
-  $("v-title").textContent = `${sp.icon} ${sp.label} · ${nf(a.distance_km, 2)} km`;
+  $("v-title").textContent = `${sp.label} · ${nf(a.distance_km, 2)} km`;
+  $("v-sport").textContent = sp.label;
+  $("v-sport").style.setProperty("--sport", sp.color);
   $("v-sub").textContent = `${fmtDay(a, true)}, ore ${localTime(a)}${a.truncated ? " · file incompleto" : ""}`;
   $("prev").disabled = i <= 0;
   $("next").disabled = i < 0 || i >= state.list.length - 1;
@@ -346,9 +388,14 @@ function step(dir) {
 function setView(view) {
   state.view = view;
   $("stats").hidden = view !== "stats";
+  $("grid-intro").hidden = view === "stats";
   $("gridview").hidden = view === "stats";
   $("tab-grid").classList.toggle("on", view === "grid");
   $("tab-stats").classList.toggle("on", view === "stats");
+  for (const name of ["grid", "stats"]) {
+    if (view === name) $(`tab-${name}`).setAttribute("aria-current", "page");
+    else $(`tab-${name}`).removeAttribute("aria-current");
+  }
 }
 
 function route() {
@@ -361,7 +408,13 @@ function route() {
 window.addEventListener("popstate", route);
 document.addEventListener("keydown", (e) => {
   if ($("viewer").hidden) return;
-  if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  if (e.key === "Tab") {
+    const focusable = [...$("viewer").querySelectorAll('button:not(:disabled), a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length);
+    const at = focusable.indexOf(document.activeElement);
+    if (e.shiftKey && at <= 0) { e.preventDefault(); focusable.at(-1)?.focus(); }
+    else if (!e.shiftKey && (at === focusable.length - 1 || at < 0)) { e.preventDefault(); focusable[0]?.focus(); }
+  }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); shiftCalendar(-1); }
   else if (e.key === "ArrowDown") { e.preventDefault(); shiftCalendar(1); }
